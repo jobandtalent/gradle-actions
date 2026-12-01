@@ -16,6 +16,10 @@ const RESTORED_KEY_STATE = 'BASIC_CACHE_RESTORED_KEY'
 const CACHE_KEY_PREFIX = 'setup-java'
 const CACHE_KEY_PREFIX_VAR = 'GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX'
 
+enum S3CacheKeyScope {
+    Wrapper = 'wrapper'
+}
+
 const GRADLE_BUILD_FILE_PATTERNS = [
     '**/*.gradle*',
     '**/gradle-wrapper.properties',
@@ -57,7 +61,7 @@ export class BasicCacheService implements CacheService {
 
     async save(gradleUserHome: string, buildResults: BuildResult[], cacheOptions: CacheOptions): Promise<CacheReport> {
         const primaryKey = core.getState(PRIMARY_KEY_STATE)
-        if (!primaryKey && usesWrapperScopedS3Key()) {
+        if (!primaryKey && getInputS3BucketName() && core.getInput('aws-s3-cache-key-scope')) {
             return {status: 'disabled', entries: []}
         }
 
@@ -187,14 +191,19 @@ function getCachePaths(gradleUserHome: string): string[] {
     return [path.join(gradleUserHome, 'caches'), path.join(gradleUserHome, 'wrapper')]
 }
 
-function usesWrapperScopedS3Key(): boolean {
-    return !!getInputS3BucketName() && core.getInput('aws-s3-cache-key-scope') === 'wrapper'
-}
-
 async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey | undefined> {
     if (getInputS3BucketName()) {
         const config = {isCacheStrictMatch: () => cacheOptions.strictMatch}
-        if (!usesWrapperScopedS3Key()) return generateCacheKey('home', config)
+        const scope = core.getInput('aws-s3-cache-key-scope')
+        if (!scope) return generateCacheKey('home', config)
+        if (scope !== S3CacheKeyScope.Wrapper) {
+            const allowedValues = Object.values(S3CacheKeyScope)
+                .map(value => "'" + value + "'")
+                .join(', ')
+            throw new Error(
+                "Invalid aws-s3-cache-key-scope '" + scope + "'. Expected " + allowedValues + ' or an empty value.'
+            )
+        }
 
         const distribution = await getGradleWrapperDistribution()
         if (!distribution) return undefined

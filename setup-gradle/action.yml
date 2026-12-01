@@ -247,7 +247,8 @@ inputs:
     description: |
       Set to 'wrapper' to scope S3 cache keys and all restore fallbacks to the Gradle wrapper
       distribution in gradle/wrapper/gradle-wrapper.properties. If it cannot be determined,
-      the action skips S3 caching for the job. Empty uses the existing key format.
+      the action skips S3 caching for the job. Invalid values fail the action.
+      Empty uses the existing key format.
     required: false
 
   aws-s3-cache-transport:
