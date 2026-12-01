@@ -494,6 +494,19 @@ recorded Gradle build fails. Cache key policy remains project-owned; existing
 `GRADLE_BUILD_ACTION_CACHE_KEY_*` overrides can share a build-input fingerprint
 between seed and PR jobs instead of using commit SHA.
 
+#### Scope S3 cache keys to the Gradle wrapper
+
+Set `aws-s3-cache-key-scope: wrapper` when the job uses the Gradle wrapper checked
+out at `gradle/wrapper/gradle-wrapper.properties`. Exact and fallback keys include
+the distribution name, for example `gradle-9.9.3-bin`. An upgrade starts with a
+new scope, which any writable job for that distribution can populate. If the
+action cannot determine the distribution, it logs a warning and skips S3
+caching for the job.
+
+Enable this on both jobs that publish the archives and jobs that restore them.
+It scopes the keys. The action still packages the same Gradle User Home
+directories.
+
 ### Limitations
 
 The basic provider does not support the following Enhanced Caching features:
