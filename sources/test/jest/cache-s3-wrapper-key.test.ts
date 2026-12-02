@@ -28,7 +28,7 @@ jest.unstable_mockModule('../../src/cache-backend', () => ({
     saveCache
 }))
 
-const {BasicCacheService} = await import('../../src/cache-service-basic')
+const {S3WrapperCacheService} = await import('../../src/cache-service-s3-wrapper')
 const options = {
     disabled: false,
     readOnly: false,
@@ -83,19 +83,20 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
         const jobKey = environmentKey + '|build'
         const jobInstanceKey = jobKey + '[matrix]'
         const key = jobInstanceKey + '-commit'
-        const service = new BasicCacheService()
+        const service = new S3WrapperCacheService()
 
         await service.restore(gradleUserHome, options)
-        await service.save(gradleUserHome, [], options)
+        await rm(join(wrapperDir, 'gradle-wrapper.properties'))
+        await new S3WrapperCacheService().save(gradleUserHome, [], options)
 
         expect(restoreCache).toHaveBeenCalledWith(paths, key, [jobInstanceKey, jobKey, environmentKey])
         expect(saveCache).toHaveBeenCalledWith(paths, key)
     })
 
     it('skips both restore and save if the opted-in wrapper is missing', async () => {
-        const service = new BasicCacheService()
+        const service = new S3WrapperCacheService()
         await service.restore(workspace, options)
-        const report = await service.save(workspace, [], options)
+        const report = await new S3WrapperCacheService().save(workspace, [], options)
 
         expect(warning).toHaveBeenCalledWith(expect.stringContaining('Skipping S3 caching'))
         expect(restoreCache).not.toHaveBeenCalled()
@@ -105,21 +106,21 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
 
     it('fails with a clear error when the cache scope is invalid', async () => {
         scope = 'wraper'
-        const service = new BasicCacheService()
+        const service = new S3WrapperCacheService()
 
         await expect(service.restore(workspace, options)).rejects.toThrow(
             "Invalid aws-s3-cache-key-scope 'wraper'. Expected 'wrapper' or an empty value."
         )
         expect(restoreCache).not.toHaveBeenCalled()
         expect(state.has('BASIC_CACHE_PRIMARY_KEY')).toBe(false)
-        const report = await service.save(workspace, [], options)
+        const report = await new S3WrapperCacheService().save(workspace, [], options)
         expect(saveCache).not.toHaveBeenCalled()
         expect(report.status).toBe('disabled')
     })
 
     it('keeps the existing key when no scope is selected', async () => {
         scope = ''
-        await new BasicCacheService().restore(workspace, options)
+        await new S3WrapperCacheService().restore(workspace, options)
 
         expect(restoreCache).toHaveBeenCalledWith(
             expect.any(Array),

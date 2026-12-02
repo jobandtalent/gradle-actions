@@ -8,6 +8,7 @@ import {BuildResult} from './build-results'
 import {CacheOptions, CacheReport, CacheService} from './cache-service'
 import {ProviderNote} from './caching-report'
 import {getInputS3BucketName} from './cache-backend'
+import {S3WrapperCacheService} from './cache-service-s3-wrapper'
 
 const ENHANCED_CACHE_MESSAGE = `Enhanced Caching: This build is using the proprietary 'gradle-actions-caching' provider for optimized caching support. See https://github.com/gradle/actions/blob/main/DISTRIBUTION.md for terms of use and opt-out instructions.`
 
@@ -38,7 +39,7 @@ export async function getCacheService(cacheConfig: CacheConfig): Promise<CacheSe
     // configured, use the open-source service so the fork's selected backend is honored.
     if (getInputS3BucketName()) {
         logCacheMessage(S3_CACHE_MESSAGE)
-        return new BasicCacheService()
+        return new S3WrapperCacheService()
     }
 
     if (cacheConfig.getCacheProvider() === CacheProvider.Basic) {
