@@ -33,8 +33,6 @@ export class BasicCacheService implements CacheService {
     async restore(gradleUserHome: string, cacheOptions: CacheOptions): Promise<void> {
         const cachePaths = getCachePaths(gradleUserHome)
         const cacheKey = await computeCacheKey(cacheOptions)
-        if (!cacheKey) return
-
         const primaryKey = cacheKey.key
         core.saveState(PRIMARY_KEY_STATE, primaryKey)
 
@@ -191,7 +189,7 @@ function getCachePaths(gradleUserHome: string): string[] {
     return [path.join(gradleUserHome, 'caches'), path.join(gradleUserHome, 'wrapper')]
 }
 
-async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey | undefined> {
+async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey> {
     if (getInputS3BucketName()) {
         const config = {isCacheStrictMatch: () => cacheOptions.strictMatch}
         const scope = core.getInput('aws-s3-cache-key-scope')
@@ -206,7 +204,7 @@ async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey | u
         }
 
         const version = await getGradleWrapperVersion()
-        if (!version) return undefined
+        if (!version) return generateCacheKey('home', config)
 
         return generateCacheKey(`home-wrapper-${version}`, config)
     }
@@ -239,7 +237,7 @@ async function getGradleWrapperVersion(): Promise<string | undefined> {
     }
 
     core.warning(
-        'Skipping S3 caching: could not read a Gradle Wrapper distribution from gradle/wrapper/gradle-wrapper.properties.'
+        'Could not read a Gradle Wrapper distribution from gradle/wrapper/gradle-wrapper.properties; using the unscoped S3 cache key.'
     )
     return undefined
 }

@@ -501,8 +501,8 @@ out at `gradle/wrapper/gradle-wrapper.properties`. Exact and fallback keys inclu
 the Gradle version, for example `9.9.3`. Both `bin` and `all` distributions use
 the same scope. An upgrade starts with a new scope, which any writable job for
 that version can populate. If the
-action cannot determine the distribution, it logs a warning and skips S3
-caching for the job. Invalid scope values fail the action with an error.
+action cannot determine the distribution, it logs a warning and uses the existing
+unscoped S3 cache key. Invalid scope values fail the action with an error.
 
 Enable this on both jobs that publish the archives and jobs that restore them.
 It scopes the keys. The action still packages the same Gradle User Home

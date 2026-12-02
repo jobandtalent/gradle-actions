@@ -92,15 +92,22 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
         expect(saveCache).toHaveBeenCalledWith(paths, key)
     })
 
-    it('skips both restore and save if the opted-in wrapper is missing', async () => {
-        const service = new BasicCacheService()
-        await service.restore(workspace, options)
-        const report = await service.save(workspace, [], options)
+    it.each(['missing', 'invalid'])('uses the existing key when the wrapper is %s', async wrapper => {
+        if (wrapper === 'invalid') {
+            await writeFile(join(wrapperDir, 'gradle-wrapper.properties'), 'distributionUrl=invalid\n')
+        }
+        const paths = [join(workspace, 'caches'), join(workspace, 'wrapper')]
+        const environmentKey = 'workers/gradle-home-v1|Linux-X64'
+        const jobKey = environmentKey + '|build'
+        const jobInstanceKey = jobKey + '[matrix]'
+        const key = jobInstanceKey + '-commit'
 
-        expect(warning).toHaveBeenCalledWith(expect.stringContaining('Skipping S3 caching'))
-        expect(restoreCache).not.toHaveBeenCalled()
-        expect(saveCache).not.toHaveBeenCalled()
-        expect(report.status).toBe('disabled')
+        await new BasicCacheService().restore(workspace, options)
+        await new BasicCacheService().save(workspace, [], options)
+
+        expect(warning).toHaveBeenCalledWith(expect.stringContaining('using the unscoped S3 cache key'))
+        expect(restoreCache).toHaveBeenCalledWith(paths, key, [jobInstanceKey, jobKey, environmentKey])
+        expect(saveCache).toHaveBeenCalledWith(paths, key)
     })
 
     it('fails with a clear error when the cache scope is invalid', async () => {
