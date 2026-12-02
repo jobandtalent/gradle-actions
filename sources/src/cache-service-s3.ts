@@ -14,7 +14,7 @@ enum S3CacheKeyScope {
     Wrapper = 'wrapper'
 }
 
-export class S3WrapperCacheService implements CacheService {
+export class S3CacheService implements CacheService {
     private cacheName = 'home'
     private readonly basic = new BasicCacheService(async options =>
         generateCacheKey(this.cacheName, {isCacheStrictMatch: () => options.strictMatch})
