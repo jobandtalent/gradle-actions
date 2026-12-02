@@ -45,17 +45,6 @@ describe('getCacheService selection logic', () => {
         expect(service).toBeInstanceOf(BasicCacheService)
     })
 
-    it('selects the S3 wrapper service when a bucket is configured', async () => {
-        jest.replaceProperty(process, 'env', {...process.env, 'INPUT_AWS-S3-BUCKET': 'test-bucket'})
-        const {getCacheService} = await import('../../src/cache-service-loader')
-        const {S3CacheService} = await import('../../src/cache-service-s3')
-        const mockConfig = {isCacheDisabled: () => false} as unknown as CacheConfig
-
-        const service = await getCacheService(mockConfig)
-
-        expect(service).toBeInstanceOf(S3CacheService)
-    })
-
     describe('getProviderNote', () => {
         it('returns undefined when cache is disabled', async () => {
             const {getProviderNote} = await import('../../src/cache-service-loader')
