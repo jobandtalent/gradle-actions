@@ -205,10 +205,10 @@ async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey | u
             )
         }
 
-        const distribution = await getGradleWrapperDistribution()
-        if (!distribution) return undefined
+        const version = await getGradleWrapperVersion()
+        if (!version) return undefined
 
-        return generateCacheKey(`home-wrapper-${distribution}`, config)
+        return generateCacheKey(`home-wrapper-${version}`, config)
     }
 
     const fileHash = await glob.hashFiles(GRADLE_BUILD_FILE_PATTERNS.join('\n'))
@@ -224,7 +224,7 @@ async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey | u
     )
 }
 
-async function getGradleWrapperDistribution(): Promise<string | undefined> {
+async function getGradleWrapperVersion(): Promise<string | undefined> {
     const propertiesPath = path.join(getWorkspaceDirectory(), 'gradle', 'wrapper', 'gradle-wrapper.properties')
     const properties = await readFile(propertiesPath, 'utf8').catch(() => '')
 
@@ -233,7 +233,7 @@ async function getGradleWrapperDistribution(): Promise<string | undefined> {
         const distributionUrl = distributionUrls[0][1].trim()
         const [urlWithoutQueryOrFragment] = distributionUrl.split(/[?#]/, 1)
 
-        const distributionFilename = /\/(gradle-\d+(?:\.\d+)+(?:-[a-zA-Z0-9][a-zA-Z0-9.-]*)?-(?:bin|all))\.zip$/
+        const distributionFilename = /\/gradle-(\d+(?:\.\d+)+(?:-[a-zA-Z0-9][a-zA-Z0-9.-]*)?)-(?:bin|all)\.zip$/
         const match = distributionFilename.exec(urlWithoutQueryOrFragment)
         if (match) return match[1]
     }

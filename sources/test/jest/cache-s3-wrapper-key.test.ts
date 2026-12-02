@@ -67,28 +67,30 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
         await rm(workspace, {recursive: true, force: true})
     })
 
-    it.each(['gradle-9.9.3-bin', 'gradle-9.9.4-rc-1-all'])(
-        'uses %s in the exact key, all fallback keys and the save key',
-        async distribution => {
-            await writeFile(
-                join(wrapperDir, 'gradle-wrapper.properties'),
-                'distributionUrl=https\\://services.gradle.org/distributions/' + distribution + '.zip\r\n'
-            )
-            const gradleUserHome = join(workspace, '.gradle')
-            const paths = [join(gradleUserHome, 'caches'), join(gradleUserHome, 'wrapper')]
-            const environmentKey = 'workers/gradle-home-wrapper-' + distribution + '-v1|Linux-X64'
-            const jobKey = environmentKey + '|build'
-            const jobInstanceKey = jobKey + '[matrix]'
-            const key = jobInstanceKey + '-commit'
-            const service = new BasicCacheService()
+    it.each([
+        ['gradle-9.9.3-bin', '9.9.3'],
+        ['gradle-9.9.3-all', '9.9.3'],
+        ['gradle-9.9.4-rc-1-bin', '9.9.4-rc-1'],
+        ['gradle-9.9.4-rc-1-all', '9.9.4-rc-1']
+    ])('uses %s in the exact key, all fallback keys and the save key', async (distribution, version) => {
+        await writeFile(
+            join(wrapperDir, 'gradle-wrapper.properties'),
+            'distributionUrl=https\\://services.gradle.org/distributions/' + distribution + '.zip\r\n'
+        )
+        const gradleUserHome = join(workspace, '.gradle')
+        const paths = [join(gradleUserHome, 'caches'), join(gradleUserHome, 'wrapper')]
+        const environmentKey = 'workers/gradle-home-wrapper-' + version + '-v1|Linux-X64'
+        const jobKey = environmentKey + '|build'
+        const jobInstanceKey = jobKey + '[matrix]'
+        const key = jobInstanceKey + '-commit'
+        const service = new BasicCacheService()
 
-            await service.restore(gradleUserHome, options)
-            await service.save(gradleUserHome, [], options)
+        await service.restore(gradleUserHome, options)
+        await service.save(gradleUserHome, [], options)
 
-            expect(restoreCache).toHaveBeenCalledWith(paths, key, [jobInstanceKey, jobKey, environmentKey])
-            expect(saveCache).toHaveBeenCalledWith(paths, key)
-        }
-    )
+        expect(restoreCache).toHaveBeenCalledWith(paths, key, [jobInstanceKey, jobKey, environmentKey])
+        expect(saveCache).toHaveBeenCalledWith(paths, key)
+    })
 
     it('skips both restore and save if the opted-in wrapper is missing', async () => {
         const service = new BasicCacheService()
