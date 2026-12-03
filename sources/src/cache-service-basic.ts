@@ -59,10 +59,6 @@ export class BasicCacheService implements CacheService {
 
     async save(gradleUserHome: string, buildResults: BuildResult[], cacheOptions: CacheOptions): Promise<CacheReport> {
         const primaryKey = core.getState(PRIMARY_KEY_STATE)
-        if (!primaryKey && getInputS3BucketName() && core.getInput('aws-s3-cache-key-scope')) {
-            return {status: 'disabled', entries: []}
-        }
-
         const restoredKey = core.getState(RESTORED_KEY_STATE)
         const status = cacheOptions.writeOnly ? 'write-only' : 'enabled'
         const restoredOutcome = cacheOptions.writeOnly

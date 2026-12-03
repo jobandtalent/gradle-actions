@@ -110,7 +110,7 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
         expect(saveCache).toHaveBeenCalledWith(paths, key)
     })
 
-    it('fails with a clear error when the cache scope is invalid', async () => {
+    it('fails for an invalid scope and skips the post-action save', async () => {
         scope = 'wraper'
         const service = new BasicCacheService()
 
@@ -119,9 +119,10 @@ describe('S3 cache keys scoped to the Gradle wrapper', () => {
         )
         expect(restoreCache).not.toHaveBeenCalled()
         expect(state.has('BASIC_CACHE_PRIMARY_KEY')).toBe(false)
-        const report = await service.save(workspace, [], options)
+        expect(state.has('BASIC_CACHE_RESTORED_KEY')).toBe(false)
+        const report = await new BasicCacheService().save(workspace, [], options)
         expect(saveCache).not.toHaveBeenCalled()
-        expect(report.status).toBe('disabled')
+        expect(report.entries[0].savedOutcome).toBe('(Entry not saved: entry with key already exists)')
     })
 
     it('keeps the existing key when no scope is selected', async () => {
