@@ -1,10 +1,12 @@
 import * as core from '@actions/core'
 import * as glob from '@actions/glob'
+import {readFile} from 'node:fs/promises'
 import * as path from 'path'
 
 import {BuildResult} from './build-results'
 import {CacheEntryReport, CacheOptions, CacheReport, CacheService} from './cache-service'
 import {CacheKey, generateCacheKey} from './cache-key'
+import {getWorkspaceDirectory} from './configuration'
 import {getInputS3BucketName, logCacheOperation, restoreCache, saveCache, needsNativeS3Migration} from './cache-backend'
 
 const ENTRY_NAME = 'Gradle User Home'
@@ -13,6 +15,10 @@ const PRIMARY_KEY_STATE = 'BASIC_CACHE_PRIMARY_KEY'
 const RESTORED_KEY_STATE = 'BASIC_CACHE_RESTORED_KEY'
 const CACHE_KEY_PREFIX = 'setup-java'
 const CACHE_KEY_PREFIX_VAR = 'GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX'
+
+enum S3CacheKeyScope {
+    Wrapper = 'wrapper'
+}
 
 const GRADLE_BUILD_FILE_PATTERNS = [
     '**/*.gradle*',
@@ -181,7 +187,22 @@ function getCachePaths(gradleUserHome: string): string[] {
 
 async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey> {
     if (getInputS3BucketName()) {
-        return generateCacheKey('home', {isCacheStrictMatch: () => cacheOptions.strictMatch})
+        const config = {isCacheStrictMatch: () => cacheOptions.strictMatch}
+        const scope = core.getInput('aws-s3-cache-key-scope')
+        if (!scope) return generateCacheKey('home', config)
+        if (scope !== S3CacheKeyScope.Wrapper) {
+            const allowedValues = Object.values(S3CacheKeyScope)
+                .map(value => "'" + value + "'")
+                .join(', ')
+            throw new Error(
+                "Invalid aws-s3-cache-key-scope '" + scope + "'. Expected " + allowedValues + ' or an empty value.'
+            )
+        }
+
+        const version = await getGradleWrapperVersion()
+        if (!version) return generateCacheKey('home', config)
+
+        return generateCacheKey(`home-wrapper-${version}`, config)
     }
 
     const fileHash = await glob.hashFiles(GRADLE_BUILD_FILE_PATTERNS.join('\n'))
@@ -195,4 +216,24 @@ async function computeCacheKey(cacheOptions: CacheOptions): Promise<CacheKey> {
         `${prefix}${CACHE_KEY_PREFIX}-${process.env['RUNNER_OS']}-${process.arch}-gradle-${fileHash}`,
         []
     )
+}
+
+async function getGradleWrapperVersion(): Promise<string | undefined> {
+    const propertiesPath = path.join(getWorkspaceDirectory(), 'gradle', 'wrapper', 'gradle-wrapper.properties')
+    const properties = await readFile(propertiesPath, 'utf8').catch(() => '')
+
+    const distributionUrls = [...properties.matchAll(/^[ \t]*distributionUrl[ \t]*[=:][ \t]*([^\r\n]+)$/gm)]
+    if (distributionUrls.length === 1) {
+        const distributionUrl = distributionUrls[0][1].trim()
+        const [urlWithoutQueryOrFragment] = distributionUrl.split(/[?#]/, 1)
+
+        const distributionFilename = /\/gradle-(\d+(?:\.\d+)+(?:-[a-zA-Z0-9][a-zA-Z0-9.-]*)?)-(?:bin|all)\.zip$/
+        const match = distributionFilename.exec(urlWithoutQueryOrFragment)
+        if (match) return match[1]
+    }
+
+    core.warning(
+        'Could not read a Gradle Wrapper distribution from gradle/wrapper/gradle-wrapper.properties; using the unscoped S3 cache key.'
+    )
+    return undefined
 }

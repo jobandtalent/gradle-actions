@@ -243,6 +243,14 @@ inputs:
     description: An AWS S3 bucket to use for cache storage. When not provided, the default GitHub Actions cache backend is used.
     required: false
 
+  aws-s3-cache-key-scope:
+    description: |
+      Set to 'wrapper' to scope S3 cache keys and all restore fallbacks to the Gradle wrapper
+      version in gradle/wrapper/gradle-wrapper.properties. If it cannot be determined,
+      the action warns and uses the existing unscoped S3 key. Invalid values fail the action.
+      Empty uses the existing key format.
+    required: false
+
   aws-s3-cache-transport:
     description: |
       S3 archive transport: 'legacy' uses the existing Node tar/gzip implementation.
